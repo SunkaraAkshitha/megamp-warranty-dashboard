@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Megamp Warranty Claims Dashboard</title>
+<style>
+/* ---------- Theme ---------- */
+:root {
+  --ink: #17222e;        /* battery casing */
+  --muted: #566472;
+  --floor: #e9ecee;      /* factory floor grey */
+  --panel: #ffffff;
+  --line: #cfd6db;
+  --amp: #f08a24;        /* brand accent */
+  --new: #1f5fa8;
+  --inspection: #8a5a00;
+  --approved: #17734a;
+  --rejected: #b3302a;
+  --head: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --body: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--floor); color: var(--ink); font: 15px/1.45 var(--body); }
+h1, h2 { font-family: var(--head); margin: 0; letter-spacing: .02em; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--amp); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+/* ---------- Header ---------- */
+header { background: var(--ink); color: #fff; border-bottom: 5px solid var(--amp); }
+header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand svg { flex: none; }
+h1 { font-size: 24px; }
+header p { margin: 0; color: #b9c5d1; font-size: 13px; }
+
+/* ---------- Summary cards ---------- */
+.summary { display: grid; grid-template-columns: 1.2fr repeat(4, 1fr); gap: 12px; margin-top: 22px; }
+.card { position: relative; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px 12px; border-top: 4px solid var(--tone, var(--ink)); }
+/* small "terminal post" on top of each card, like a battery */
+.card::before { content: ""; position: absolute; top: -10px; left: 16px; width: 22px; height: 6px; background: var(--tone, var(--ink)); }
+.card[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.card[aria-pressed="true"] small { color: #b9c5d1; }
+.card span { display: block; font-weight: 600; }
+.card strong { display: block; font: 700 38px/1.1 var(--head); font-variant-numeric: tabular-nums; }
+.card small { color: var(--muted); font-size: 12px; }
+
+/* ---------- Toolbar ---------- */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; margin: 18px 0; }
+.toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+input, select { border: 1px solid #98a5b0; border-radius: 3px; padding: 8px 10px; background: #fff; min-height: 40px; }
+.search { flex: 1 1 260px; }
+.search input { width: 100%; }
+input[aria-invalid="true"] { border-color: var(--rejected); background: #fff5f4; }
+.error { color: var(--rejected); font-size: 13px; width: 100%; margin: 0; }
+.btn { border: 1px solid var(--ink); background: #fff; border-radius: 3px; padding: 6px 12px; min-height: 36px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.btn:hover { background: #eef1f3; }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.approve { border-color: var(--approved); background: var(--approved); color: #fff; }
+.btn.reject { border-color: var(--rejected); color: var(--rejected); }
+.btn.primary:hover, .btn.approve:hover { filter: brightness(1.25); }
+.count { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Table ---------- */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); }
+th { background: #f4f6f7; font-size: 13px; }
+th button { background: none; border: 0; padding: 0; font-weight: 700; white-space: nowrap; }
+tbody tr:hover { background: #fafbfc; }
+.mono { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.link { background: none; border: 0; padding: 4px 0; text-decoration: underline; font: 700 14px var(--mono); white-space: nowrap; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.closed { color: var(--muted); font-size: 13px; }
+.empty { text-align: center; padding: 44px 16px; }
+.empty p { margin: 0 0 12px; }
+
+/* ---------- Status badge: three charge cells show the stage ---------- */
+.status { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; color: var(--tone); white-space: nowrap; }
+.cells { display: inline-flex; gap: 2px; padding: 2px; border: 1.5px solid currentColor; border-radius: 2px; }
+.cells i { width: 5px; height: 11px; }
+.cells i.on { background: currentColor; }
+[data-status="New"] { --tone: var(--new); }
+[data-status="Inspection"] { --tone: var(--inspection); }
+[data-status="Approved"] { --tone: var(--approved); }
+[data-status="Rejected"] { --tone: var(--rejected); }
+
+/* ---------- Claim detail panel ---------- */
+dialog { border: 0; padding: 0; margin: 0 0 0 auto; width: min(420px, 100%); height: 100%; max-height: 100%; color: var(--ink); }
+dialog::backdrop { background: rgba(10, 18, 28, .55); }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 5px solid var(--amp); }
+.drawer-body { padding: 18px 20px; }
+dl { display: grid; grid-template-columns: 110px 1fr; gap: 10px; margin: 18px 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.stages { list-style: none; padding: 0; margin: 0 0 20px; display: flex; gap: 4px; }
+.stages li { flex: 1; border-top: 6px solid var(--line); padding-top: 5px; font-size: 12px; color: var(--muted); }
+.stages li.done { border-color: var(--tone); color: var(--ink); font-weight: 700; }
+
+/* ---------- Message with Undo, and footer ---------- */
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; width: max-content; max-width: calc(100% - 24px); background: var(--ink); color: #fff; padding: 10px 12px 10px 16px; border-radius: 4px; border-left: 5px solid var(--amp); }
+.toast .btn { color: var(--ink); }
+.toast[hidden] { display: none; }
+footer { padding-bottom: 90px; font-size: 13px; color: var(--muted); }
+footer a { color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- Tablet and mobile ---------- */
+@media (max-width: 860px) {
+  .summary { grid-template-columns: repeat(2, 1fr); gap: 16px 10px; }
+  .card.total { grid-column: 1 / -1; }
+  .toolbar > div:not(.search) { flex: 1 1 140px; }
+  .toolbar select { width: 100%; }
+  /* each table row becomes a stacked card */
+  thead { display: none; }
+  table, tbody, tr, td { display: block; }
+  tr { border-top: 6px solid var(--floor); padding: 8px 0; }
+  td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; padding: 4px 16px; }
+  td::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; }
+  td.empty { display: block; padding: 36px 16px; }
+  td.empty::before { content: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg width="46" height="34" viewBox="0 0 46 34" aria-hidden="true">
+        <path d="M7 2h8v5H7zM31 2h8v5h-8z" fill="#f08a24"/>
+        <rect x="2" y="7" width="42" height="25" rx="3" fill="none" stroke="#fff" stroke-width="2.5"/>
+        <path d="M25 11l-8 10h6l-2 8 8-11h-6z" fill="#f08a24"/>
+      </svg>
+      <div>
+        <h1>Megamp Warranty Desk</h1>
+        <p>Battery warranty claims</p>
+      </div>
+    </div>
+    <p>Demo with made-up data. Reloading the page resets it.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="summary" id="summary" aria-label="Claim summary. Select a card to filter the table."></section>
+
+  <section class="panel" aria-label="Claims">
+    <div class="toolbar">
+      <div class="search">
+        <label for="search">Search claim number or serial</label>
+        <input id="search" type="search" maxlength="30" placeholder="e.g. WC-1004 or MB12-2406" autocomplete="off" aria-describedby="searchError">
+      </div>
+      <div>
+        <label for="statusFilter">Status</label>
+        <select id="statusFilter"></select>
+      </div>
+      <div>
+        <label for="sort">Sort by</label>
+        <select id="sort">
+          <option value="date:desc">Newest first</option>
+          <option value="date:asc">Oldest first</option>
+          <option value="claimNo:asc">Claim no. (low to high)</option>
+          <option value="claimNo:desc">Claim no. (high to low)</option>
+          <option value="city:asc">City (A to Z)</option>
+          <option value="city:desc">City (Z to A)</option>
+        </select>
+      </div>
+      <button class="btn" id="clear" type="button">Clear filters</button>
+      <p class="error" id="searchError" role="alert"></p>
+    </div>
+    <p class="count" id="resultCount" role="status"></p>
+    <table>
+      <caption class="sr-only">Warranty claims</caption>
+      <thead>
+        <tr>
+          <th data-column="claimNo"><button type="button" data-sort="claimNo">Claim no.</button></th>
+          <th>Serial</th>
+          <th>Model</th>
+          <th data-column="city"><button type="button" data-sort="city">City</button></th>
+          <th data-column="date"><button type="button" data-sort="date">Date</button></th>
+          <th>Status</th>
+          <th>Next step</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<footer class="wrap">
+  <a href="proposal.pdf">Backend proposal (PDF)</a> &nbsp;|&nbsp; <a href="notes.txt">Project notes</a>
+</footer>
+
+<dialog id="detail" aria-labelledby="detailTitle">
+  <div class="drawer-head">
+    <h2 id="detailTitle"></h2>
+    <button class="btn" type="button" id="closeDetail">Close</button>
+  </div>
+  <div class="drawer-body" id="detailBody"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span id="toastText"></span>
+  <button class="btn" type="button" id="undo">Undo</button>
+  <button class="btn" type="button" id="dismiss" aria-label="Dismiss message">✕</button>
+</div>
+
+<script>
+// ---------- 1. Sample data (15 made-up claims) ----------
+const claims = [
+  { claimNo: "WC-1001", serial: "MB12-240518-0042", model: "MB-12V-100Ah", city: "Mysuru",         date: "2026-11-28", status: "Inspection" },
+  { claimNo: "WC-1002", serial: "MB12-250110-0117", model: "MB-12V-150Ah", city: "Bengaluru",      date: "2026-11-28", status: "Approved" },
+  { claimNo: "WC-1003", serial: "MB12-250322-0008", model: "MB-12V-200Ah", city: "Chamarajanagar", date: "2026-11-29", status: "Rejected" },
+  { claimNo: "WC-1004", serial: "MB12-240905-0231", model: "MB-12V-100Ah", city: "Mandya",         date: "2026-11-30", status: "Approved" },
+  { claimNo: "WC-1005", serial: "MB12-250614-0074", model: "MB-12V-75Ah",  city: "Hassan",         date: "2026-11-30", status: "Approved" },
+  { claimNo: "WC-1006", serial: "MB12-241127-0153", model: "MB-12V-150Ah", city: "Hubballi",       date: "2026-12-01", status: "Inspection" },
+  { claimNo: "WC-1007", serial: "MB12-250801-0019", model: "MB-12V-100Ah", city: "Mangaluru",      date: "2026-12-02", status: "Rejected" },
+  { claimNo: "WC-1008", serial: "MB12-250219-0306", model: "MB-12V-200Ah", city: "Tumakuru",       date: "2026-12-02", status: "Approved" },
+  { claimNo: "WC-1009", serial: "MB12-240730-0095", model: "MB-12V-75Ah",  city: "Mysuru",         date: "2026-12-03", status: "Inspection" },
+  { claimNo: "WC-1010", serial: "MB12-250925-0061", model: "MB-12V-100Ah", city: "Bengaluru",      date: "2026-12-04", status: "Inspection" },
+  { claimNo: "WC-1011", serial: "MB12-251013-0188", model: "MB-12V-150Ah", city: "Davanagere",     date: "2026-12-05", status: "New" },
+  { claimNo: "WC-1012", serial: "MB12-250507-0044", model: "MB-12V-100Ah", city: "Shivamogga",     date: "2026-12-05", status: "New" },
+  { claimNo: "WC-1013", serial: "MB12-260116-0027", model: "MB-12V-75Ah",  city: "Chamarajanagar", date: "2026-12-06", status: "New" },
+  { claimNo: "WC-1014", serial: "MB12-241008-0272", model: "MB-12V-200Ah", city: "Belagavi",       date: "2026-12-07", status: "New" },
+  { claimNo: "WC-1015", serial: "MB12-260302-0139", model: "MB-12V-100Ah", city: "Mysuru",         date: "2026-12-07", status: "New" }
+];
+
+// ---------- 2. Workflow rules: the only moves allowed ----------
+const STATUSES = ["New", "Inspection", "Approved", "Rejected"];
+const NEXT_STEPS = {
+  New:        [{ to: "Inspection", label: "Send to inspection", style: "primary" }],
+  Inspection: [{ to: "Approved",   label: "Approve",            style: "approve" },
+               { to: "Rejected",   label: "Reject",             style: "reject" }],
+  Approved:   [],
+  Rejected:   []
+};
+const CARD_NOTES = { New: "Waiting to be inspected", Inspection: "Being tested", Approved: "Closed, accepted", Rejected: "Closed, declined" };
+
+// ---------- 3. Page state and elements ----------
+const view = { query: "", status: "All", sort: "date:desc" };
+let lastChange = null;   // remembered for Undo
+let openClaimNo = null;  // claim shown in the detail panel
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- 4. Filtering and sorting ----------
+const simplify = (text) => text.toUpperCase().replace(/[\s-]/g, "");
+const isValidQuery = (text) => /^[A-Za-z0-9\s-]*$/.test(text);
+const findClaim = (claimNo) => claims.find((claim) => claim.claimNo === claimNo);
+
+function visibleClaims() {
+  if (!isValidQuery(view.query)) return [];
+  const query = simplify(view.query);
+  const [column, direction] = view.sort.split(":");
+
+  return claims
+    .filter((claim) => view.status === "All" || claim.status === view.status)
+    .filter((claim) => simplify(claim.claimNo).includes(query) || simplify(claim.serial).includes(query))
+    .sort((a, b) => {
+      // ties are broken by claim number so the order is predictable
+      const order = a[column].localeCompare(b[column]) || a.claimNo.localeCompare(b.claimNo);
+      return direction === "asc" ? order : -order;
+    });
+}
+
+// ---------- 5. Building the HTML ----------
+const formatDate = (isoDate) =>
+  new Date(isoDate + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+function statusBadge(status) {
+  const filled = { New: 1, Inspection: 2, Approved: 3, Rejected: 3 }[status];
+  const cells = [1, 2, 3].map((n) => `<i class="${n <= filled ? "on" : ""}"></i>`).join("");
+  return `<span class="status" data-status="${status}"><span class="cells" aria-hidden="true">${cells}</span>${status}</span>`;
+}
+
+function stepButtons(claim) {
+  const steps = NEXT_STEPS[claim.status];
+  if (steps.length === 0) return `<span class="closed">Closed</span>`;
+  return steps.map((step) =>
+    `<button type="button" class="btn ${step.style}" data-claim="${claim.claimNo}" data-to="${step.to}"
+       aria-label="${step.label}: ${claim.claimNo}">${step.label}</button>`).join("");
+}
+
+function renderSummary() {
+  const card = (filter, title, count, note) =>
+    `<button type="button" class="card ${filter === "All" ? "total" : ""}" data-filter="${filter}"
+       data-status="${filter}" aria-pressed="${view.status === filter}">
+       <span>${title}</span><strong>${count}</strong><small>${note}</small></button>`;
+
+  $("summary").innerHTML =
+    card("All", "Total claims", claims.length, "Show every claim") +
+    STATUSES.map((status) =>
+      card(status, status, claims.filter((c) => c.status === status).length, CARD_NOTES[status])).join("");
+}
+
+function renderTable() {
+  const list = visibleClaims();
+
+  $("rows").innerHTML = list.map((c) => `
+    <tr>
+      <td data-label="Claim no."><button type="button" class="link" data-open="${c.claimNo}" aria-label="View details of ${c.claimNo}">${c.claimNo}</button></td>
+      <td data-label="Serial" class="mono">${c.serial}</td>
+      <td data-label="Model">${c.model}</td>
+      <td data-label="City">${c.city}</td>
+      <td data-label="Date">${formatDate(c.date)}</td>
+      <td data-label="Status">${statusBadge(c.status)}</td>
+      <td data-label="Next step"><div class="actions">${stepButtons(c)}</div></td>
+    </tr>`).join("") || `
+    <tr><td class="empty" colspan="7">
+      <p><strong>No claims match.</strong> Check the number or choose another status.</p>
+      <button type="button" class="btn primary" data-clear>Show all claims</button>
+    </td></tr>`;
+
+  $("resultCount").textContent = `Showing ${list.length} of ${claims.length} claims`;
+
+  // arrows on the sortable column headings
+  const [column, direction] = view.sort.split(":");
+  document.querySelectorAll("th[data-column]").forEach((th) => {
+    const active = th.dataset.column === column;
+    th.setAttribute("aria-sort", active ? (direction === "asc" ? "ascending" : "descending") : "none");
+    const button = th.querySelector("button");
+    const name = button.textContent.replace(/ [▲▼↕]$/, "");
+    button.textContent = `${name} ${active ? (direction === "asc" ? "▲" : "▼") : "↕"}`;
+  });
+}
+
+function renderDetail() {
+  const claim = findClaim(openClaimNo);
+  if (!claim) return;
+
+  const decided = claim.status === "Approved" || claim.status === "Rejected";
+  const reached = { New: 1, Inspection: 2, Approved: 3, Rejected: 3 }[claim.status];
+  const stages = ["New", "Inspection", decided ? claim.status : "Decision"]
+    .map((name, i) => `<li class="${i < reached ? "done" : ""}">${name}</li>`).join("");
+
+  $("detailTitle").textContent = `Claim ${claim.claimNo}`;
+  $("detailBody").innerHTML = `
+    <ol class="stages" data-status="${claim.status}" aria-label="Claim progress">${stages}</ol>
+    ${statusBadge(claim.status)}
+    <dl>
+      <dt>Serial</dt><dd class="mono">${claim.serial}</dd>
+      <dt>Model</dt><dd>${claim.model}</dd>
+      <dt>City</dt><dd>${claim.city}</dd>
+      <dt>Claim date</dt><dd>${formatDate(claim.date)}</dd>
+    </dl>
+    <div class="actions">${stepButtons(claim)}</div>`;
+}
+
+function render() {
+  const queryIsValid = isValidQuery(view.query);
+  $("search").setAttribute("aria-invalid", !queryIsValid);
+  $("searchError").textContent = queryIsValid ? "" : "Use only letters, numbers, spaces and hyphens.";
+  $("search").value = view.query;
+  $("statusFilter").value = view.status;
+  $("sort").value = view.sort;
+  renderSummary();
+  renderTable();
+  if ($("detail").open) renderDetail();
+}
+
+// ---------- 6. Actions ----------
+function showToast(message, canUndo) {
+  $("toastText").textContent = message;
+  $("undo").hidden = !canUndo;
+  $("toast").hidden = false;
+  // a modal dialog covers the page, so the message must live inside it while open
+  ($("detail").open ? $("detail") : document.body).appendChild($("toast"));
+}
+
+function moveClaim(claimNo, newStatus) {
+  const claim = findClaim(claimNo);
+  // refuse any move that the workflow does not allow
+  if (!claim || !NEXT_STEPS[claim.status].some((step) => step.to === newStatus)) return;
+
+  lastChange = { claimNo, previousStatus: claim.status };
+  claim.status = newStatus;
+  render();
+  showToast(`${claimNo} moved to ${newStatus}`, true);
+}
+
+function undoLastChange() {
+  if (!lastChange) return;
+  const { claimNo, previousStatus } = lastChange;
+  findClaim(claimNo).status = previousStatus;
+  lastChange = null;
+  render();
+  showToast(`${claimNo} is back to ${previousStatus}`, false);
+}
+
+function clearFilters() {
+  view.query = "";
+  view.status = "All";
+  render();
+}
+
+// ---------- 7. Events ----------
+$("statusFilter").innerHTML = ["All", ...STATUSES]
+  .map((s) => `<option value="${s}">${s === "All" ? "All statuses" : s}</option>`).join("");
+
+$("search").addEventListener("input", (e) => { view.query = e.target.value; render(); });
+$("statusFilter").addEventListener("change", (e) => { view.status = e.target.value; render(); });
+$("sort").addEventListener("change", (e) => { view.sort = e.target.value; render(); });
+$("clear").addEventListener("click", clearFilters);
+$("undo").addEventListener("click", undoLastChange);
+$("dismiss").addEventListener("click", () => { $("toast").hidden = true; });
+$("closeDetail").addEventListener("click", () => $("detail").close());
+$("detail").addEventListener("close", () => document.body.appendChild($("toast")));
+$("detail").addEventListener("click", (e) => { if (e.target === $("detail")) $("detail").close(); });
+
+// One listener handles all buttons that are created by render()
+document.addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  const { filter, open, claim, to, sort } = button.dataset;
+
+  if (filter) {
+    view.status = filter;
+    render();
+  } else if (open) {
+    openClaimNo = open;
+    renderDetail();
+    $("detail").showModal();
+  } else if (to) {
+    moveClaim(claim, to);
+  } else if (sort) {
+    view.sort = view.sort === `${sort}:asc` ? `${sort}:desc` : `${sort}:asc`;
+    render();
+  } else if ("clear" in button.dataset) {
+    clearFilters();
+  }
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+Megamp Software Technical Task - Battery Warranty Claims Dashboard
+
+HOW TO RUN
+Open index.html in any modern browser. No install, server or internet is needed.
+
+WHAT IS BUILT
+- 15 made-up claims kept inside the page
+- Summary cards: total and count per status (click a card to filter)
+- Search by claim number or serial, filter by status, sort by date, claim no. or city
+- Stage buttons: New -> Inspection -> Approved or Rejected, with Undo
+- Claim detail panel, empty and invalid-search messages, mobile layout
+- Plain HTML, CSS and JavaScript, no libraries
+
+KNOWN LIMITS
+- No backend: reloading the page resets the data.
+- No login or roles in the page (described in proposal.pdf).
+
+WHAT I WOULD ADD WITH MORE TIME
+- The backend in proposal.pdf, with login and role-based buttons
+- A form to raise a new claim, with serial number checked against production records
+- Inspection remarks, photos and a rejection reason on each claim
+- History of who changed a claim and when
+- Ageing alerts for claims open too long, and export to Excel
+- Automated tests for the workflow rules
+
+AI TOOLS USED
+Claude (Anthropic) was used to generate the dashboard code, design, sample data,
+backend proposal and these notes, and to test the page.
